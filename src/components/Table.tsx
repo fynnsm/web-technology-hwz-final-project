@@ -54,7 +54,7 @@ export function Table() {
       const participantId = participantIdRef.current
       if (participantId) {
         participantIdRef.current = null
-        void leaveSession(id, participantId).catch(() => { })
+        void leaveSession(id, participantId).catch(() => {})
       }
     }
   }, [sessionId, name])
