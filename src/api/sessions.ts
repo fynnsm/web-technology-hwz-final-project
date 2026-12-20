@@ -17,6 +17,24 @@ export async function listSessions(): Promise<SessionSummary[]> {
   return (await response.json()) as SessionSummary[]
 }
 
+// Eigener Fehler für 404: So kann der Aufrufer "Session gibt es nicht (mehr)"
+// von einem kurzen Netzwerkproblem unterscheiden.
+export class SessionNotFoundError extends Error {}
+
+export async function getSession(sessionId: string): Promise<SessionView> {
+  const response = await fetch(`/api/sessions/${sessionId}`)
+
+  if (response.status === 404) {
+    throw new SessionNotFoundError(`Session nicht gefunden: ${sessionId}`)
+  }
+  if (!response.ok) {
+    throw new Error(`Session konnte nicht geladen werden: ${response.status}`)
+  }
+
+  const session = (await response.json()) as SessionView
+  return session
+}
+
 export async function createSession(name: string): Promise<SessionView> {
   const response = await fetch('/api/sessions', {
     method: 'POST',
