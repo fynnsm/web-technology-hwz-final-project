@@ -8,14 +8,17 @@ import './Table.css'
 import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import {
+  castVote,
   getSession,
   joinSession,
   leaveSession,
   SessionNotFoundError,
+  setDeck,
+  setRevealed,
 } from '../api/sessions.ts'
 import { NAME_KEY } from '../storage.ts'
 import { getInitials } from '../initials.ts'
-import type { SessionView } from '../types/sessions.ts'
+import type { DeckId, SessionView } from '../types/sessions.ts'
 
 // So oft wird der Tisch neu geladen (Polling)
 const POLL_INTERVAL_MS = 2000
@@ -32,12 +35,20 @@ function getAvatarColor(
   return index % 2 === 0 ? 'sage' : 'butter'
 }
 
-const CARD_VALUES = ['0', '1', '2', '3', '5', '8', '13', '21', '?']
-const CARD_VALUES_TSHIRT = ['XS', 'S', 'M', 'L', 'XL', '?']
+const CARDS: Record<DeckId, string[]> = {
+  fibonacci: ['0', '1', '2', '3', '5', '8', '13', '21', '?'],
+  tshirt: ['XS', 'S', 'M', 'L', 'XL', '?'],
+}
+
+// Anzeigename im Umschalter -> Deck-ID auf dem Server
+const DECK_OPTIONS: Record<string, DeckId> = {
+  Fibonacci: 'fibonacci',
+  'T-Shirt': 'tshirt',
+}
 
 function cardLabel(value: string) {
   if (value === '?') return 'Unsicher'
-  if (CARD_VALUES_TSHIRT.includes(value)) return `Grösse ${value}`
+  if (CARDS.tshirt.includes(value)) return `Grösse ${value}`
   return value === '1' ? '1 Punkt' : `${value} Punkte`
 }
 
@@ -47,8 +58,6 @@ export function Table() {
   const [name] = useState(() => (localStorage.getItem(NAME_KEY) ?? '').trim())
   const [joinFailed, setJoinFailed] = useState(false)
   const [selectedCard, setSelectedCard] = useState<string | null>(null)
-  const [scale, setScale] = useState('Fibonacci')
-  const cardValues = scale === 'Fibonacci' ? CARD_VALUES : CARD_VALUES_TSHIRT
   // Die Session wurde gelöscht, während man am Tisch sass
   const [sessionGone, setSessionGone] = useState(false)
   // In beiden Fällen: Fehlerseite zeigen und nicht mehr nachladen
@@ -59,6 +68,15 @@ export function Table() {
   const participants = session?.participants ?? []
   const participantCount = participants.length
   const participantHasVotedCount = participants.filter((p) => p.hasVoted).length
+  // Skala und Runde kommen vom Server, damit alle am Tisch dieselbe sehen.
+  const deck: DeckId = session?.deck ?? 'fibonacci'
+  const revealed = session?.revealed ?? false
+  const deckOption = deck === 'fibonacci' ? 'Fibonacci' : 'T-Shirt'
+  // Gesperrt: In einer verdeckten Runde liegen schon Stimmen (der Server prüft das auch).
+  const deckLocked = !revealed && participantHasVotedCount > 0
+  // Gelb nur, solange der Server die eigene Stimme kennt (neue Runde = wieder frei)
+  const me = participants.find((p) => p.name === name)
+  const activeCard = me?.hasVoted ? selectedCard : null
   // Ref statt State: Die Cleanup-Funktion braucht den aktuellen Wert,
   // und die ID ändert nichts an der Anzeige.
   const participantIdRef = useRef<string | null>(null)
@@ -131,6 +149,44 @@ export function Table() {
     }
   }, [sessionId, sessionUnavailable])
 
+  async function handleSelectDeck(option: string) {
+    const nextDeck = DECK_OPTIONS[option]
+    if (!sessionId || !nextDeck || nextDeck === deck) {
+      return
+    }
+    try {
+      setSession(await setDeck(sessionId, nextDeck))
+      setSelectedCard(null)
+    } catch {
+      // z. B. 409, weil schon abgestimmt wurde: der nächste Poll zeigt den Stand
+    }
+  }
+
+  async function handleVote(value: string) {
+    const participantId = participantIdRef.current
+    if (!sessionId || !participantId || revealed) {
+      return
+    }
+    try {
+      await castVote(sessionId, participantId, value)
+      setSelectedCard(value)
+      setSession(await getSession(sessionId))
+    } catch {
+      // Auswahl bleibt unverändert
+    }
+  }
+
+  async function handleReveal() {
+    if (!sessionId) {
+      return
+    }
+    try {
+      setSession(await setRevealed(sessionId, !revealed))
+    } catch {
+      // Der nächste Poll zeigt den echten Stand
+    }
+  }
+
   async function handleLeave() {
     const participantId = participantIdRef.current
     if (sessionId && participantId) {
@@ -187,7 +243,9 @@ export function Table() {
                 Deckt automatisch auf, wenn alle abgestimmt haben
               </span>
             </div>
-            <Button>Karten aufdecken</Button>
+            <Button onClick={() => void handleReveal()}>
+              {revealed ? 'Neue Runde' : 'Karten aufdecken'}
+            </Button>
           </div>
 
           <section className="deck" aria-labelledby="deck-title">
@@ -198,30 +256,33 @@ export function Table() {
               </div>
               <SegmentedControl
                 label="Schätzskala"
-                options={['Fibonacci', 'T-Shirt']}
-                selected={scale}
-                onSelect={(option) => {
-                  setScale(option)
-                  setSelectedCard(null)
-                }}
+                options={Object.keys(DECK_OPTIONS)}
+                selected={deckOption}
+                onSelect={(option) => void handleSelectDeck(option)}
+                disabled={deckLocked}
               />
             </div>
+            {deckLocked && (
+              <p className="label">
+                Skala ist gesperrt, solange in dieser Runde abgestimmt wird.
+              </p>
+            )}
 
             <div className="cards">
-              {cardValues.map((value) => (
+              {CARDS[deck].map((value) => (
                 <PokerCard
                   key={value}
                   label={cardLabel(value)}
-                  selected={selectedCard === value}
-                  onClick={() => setSelectedCard(value)}
+                  selected={activeCard === value}
+                  onClick={() => void handleVote(value)}
                 >
                   {value}
                 </PokerCard>
               ))}
               <PokerCard
                 label="Pause"
-                selected={selectedCard === 'pause'}
-                onClick={() => setSelectedCard('pause')}
+                selected={activeCard === 'pause'}
+                onClick={() => void handleVote('pause')}
               >
                 <svg
                   width="30"

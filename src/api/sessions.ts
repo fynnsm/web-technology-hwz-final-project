@@ -1,4 +1,5 @@
 import type {
+  DeckId,
   ParticipantView,
   SessionSummary,
   SessionView,
@@ -88,4 +89,59 @@ export async function leaveSession(
   if (!response.ok) {
     throw new Error(`Verlassen fehlgeschlagen: ${response.status}`)
   }
+}
+
+// Der Server antwortet mit 409, solange in einer verdeckten Runde Stimmen liegen.
+export async function setDeck(id: string, deck: DeckId): Promise<SessionView> {
+  const response = await fetch(`/api/sessions/${id}/deck`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ deck }),
+  })
+
+  if (!response.ok) {
+    throw new Error(`Skala konnte nicht gewechselt werden: ${response.status}`)
+  }
+
+  return (await response.json()) as SessionView
+}
+
+// vote = null nimmt die Stimme zurück.
+export async function castVote(
+  sessionId: string,
+  participantId: string,
+  vote: string | null,
+): Promise<ParticipantView> {
+  const response = await fetch(
+    `/api/sessions/${sessionId}/participants/${participantId}/vote`,
+    {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ vote }),
+    },
+  )
+
+  if (!response.ok) {
+    throw new Error(`Abstimmen fehlgeschlagen: ${response.status}`)
+  }
+
+  return (await response.json()) as ParticipantView
+}
+
+// true = aufdecken, false = neue Runde (löscht alle Stimmen).
+export async function setRevealed(
+  id: string,
+  revealed: boolean,
+): Promise<SessionView> {
+  const response = await fetch(`/api/sessions/${id}/revealed`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ revealed }),
+  })
+
+  if (!response.ok) {
+    throw new Error(`Aufdecken fehlgeschlagen: ${response.status}`)
+  }
+
+  return (await response.json()) as SessionView
 }
