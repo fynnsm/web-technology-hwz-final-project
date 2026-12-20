@@ -10,11 +10,19 @@ import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import { joinSession, leaveSession } from '../api/sessions.ts'
 import { NAME_KEY } from '../storage.ts'
 
+const CARD_VALUES = ['0', '1', '2', '3', '5', '8', '13', '21', '?']
+
+function cardLabel(value: string) {
+  if (value === '?') return 'Unsicher'
+  return value === '1' ? '1 Punkt' : `${value} Punkte`
+}
+
 export function Table() {
   const { sessionId } = useParams()
   const navigate = useNavigate()
   const [name] = useState(() => (localStorage.getItem(NAME_KEY) ?? '').trim())
   const [joinFailed, setJoinFailed] = useState(false)
+  const [selectedCard, setSelectedCard] = useState<string | null>(null)
   // Ref statt State: Die Cleanup-Funktion braucht den aktuellen Wert,
   // und die ID ändert nichts an der Anzeige.
   const participantIdRef = useRef<string | null>(null)
@@ -46,7 +54,7 @@ export function Table() {
       const participantId = participantIdRef.current
       if (participantId) {
         participantIdRef.current = null
-        void leaveSession(id, participantId).catch(() => {})
+        void leaveSession(id, participantId).catch(() => { })
       }
     }
   }, [sessionId, name])
@@ -116,18 +124,21 @@ export function Table() {
             </div>
 
             <div className="cards">
-              <PokerCard label="0 Punkte">0</PokerCard>
-              <PokerCard label="1 Punkt">1</PokerCard>
-              <PokerCard label="2 Punkte">2</PokerCard>
-              <PokerCard label="3 Punkte">3</PokerCard>
-              <PokerCard label="5 Punkte" selected>
-                5
-              </PokerCard>
-              <PokerCard label="8 Punkte">8</PokerCard>
-              <PokerCard label="13 Punkte">13</PokerCard>
-              <PokerCard label="21 Punkte">21</PokerCard>
-              <PokerCard label="Unsicher">?</PokerCard>
-              <PokerCard label="Pause">
+              {CARD_VALUES.map((value) => (
+                <PokerCard
+                  key={value}
+                  label={cardLabel(value)}
+                  selected={selectedCard === value}
+                  onClick={() => setSelectedCard(value)}
+                >
+                  {value}
+                </PokerCard>
+              ))}
+              <PokerCard
+                label="Pause"
+                selected={selectedCard === 'pause'}
+                onClick={() => setSelectedCard('pause')}
+              >
                 <svg
                   width="30"
                   height="30"
