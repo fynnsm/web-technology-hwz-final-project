@@ -46,6 +46,9 @@ export function Table() {
   const navigate = useNavigate()
   const [name] = useState(() => (localStorage.getItem(NAME_KEY) ?? '').trim())
   const [joinFailed, setJoinFailed] = useState(false)
+  const [selectedCard, setSelectedCard] = useState<string | null>(null)
+  const [scale, setScale] = useState('Fibonacci')
+  const cardValues = scale === 'Fibonacci' ? CARD_VALUES : CARD_VALUES_TSHIRT
   // Die Session wurde gelöscht, während man am Tisch sass
   const [sessionGone, setSessionGone] = useState(false)
   // In beiden Fällen: Fehlerseite zeigen und nicht mehr nachladen
