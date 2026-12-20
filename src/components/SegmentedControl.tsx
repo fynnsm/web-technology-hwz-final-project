@@ -5,6 +5,7 @@ type SegmentedControlProps = {
   options: string[]
   selected: string
   onSelect: (option: string) => void
+  disabled?: boolean
 }
 
 export function SegmentedControl({
@@ -12,6 +13,7 @@ export function SegmentedControl({
   options,
   selected,
   onSelect,
+  disabled = false,
 }: SegmentedControlProps) {
   return (
     <div className="segmented" role="group" aria-label={label}>
@@ -21,6 +23,7 @@ export function SegmentedControl({
           className="segmented__option"
           type="button"
           aria-pressed={option === selected}
+          disabled={disabled}
           onClick={() => onSelect(option)}
         >
           {option}
