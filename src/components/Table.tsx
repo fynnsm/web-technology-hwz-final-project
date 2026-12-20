@@ -32,6 +32,15 @@ function getAvatarColor(
   return index % 2 === 0 ? 'sage' : 'butter'
 }
 
+const CARD_VALUES = ['0', '1', '2', '3', '5', '8', '13', '21', '?']
+const CARD_VALUES_TSHIRT = ['XS', 'S', 'M', 'L', 'XL', '?']
+
+function cardLabel(value: string) {
+  if (value === '?') return 'Unsicher'
+  if (CARD_VALUES_TSHIRT.includes(value)) return `Grösse ${value}`
+  return value === '1' ? '1 Punkt' : `${value} Punkte`
+}
+
 export function Table() {
   const { sessionId } = useParams()
   const navigate = useNavigate()
@@ -187,23 +196,30 @@ export function Table() {
               <SegmentedControl
                 label="Schätzskala"
                 options={['Fibonacci', 'T-Shirt']}
-                selected="Fibonacci"
+                selected={scale}
+                onSelect={(option) => {
+                  setScale(option)
+                  setSelectedCard(null)
+                }}
               />
             </div>
 
             <div className="cards">
-              <PokerCard label="0 Punkte">0</PokerCard>
-              <PokerCard label="1 Punkt">1</PokerCard>
-              <PokerCard label="2 Punkte">2</PokerCard>
-              <PokerCard label="3 Punkte">3</PokerCard>
-              <PokerCard label="5 Punkte" selected>
-                5
-              </PokerCard>
-              <PokerCard label="8 Punkte">8</PokerCard>
-              <PokerCard label="13 Punkte">13</PokerCard>
-              <PokerCard label="21 Punkte">21</PokerCard>
-              <PokerCard label="Unsicher">?</PokerCard>
-              <PokerCard label="Pause">
+              {cardValues.map((value) => (
+                <PokerCard
+                  key={value}
+                  label={cardLabel(value)}
+                  selected={selectedCard === value}
+                  onClick={() => setSelectedCard(value)}
+                >
+                  {value}
+                </PokerCard>
+              ))}
+              <PokerCard
+                label="Pause"
+                selected={selectedCard === 'pause'}
+                onClick={() => setSelectedCard('pause')}
+              >
                 <svg
                   width="30"
                   height="30"
