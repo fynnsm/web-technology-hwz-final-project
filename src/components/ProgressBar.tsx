@@ -18,7 +18,9 @@ export function ProgressBar({ value, max, label }: ProgressBarProps) {
     >
       <div
         className="progress__bar"
-        style={{ width: `${(value / max) * 100}%` }}
+        style={
+          max === 0 ? { width: '0%' } : { width: `${(value / max) * 100}%` }
+        }
       ></div>
     </div>
   )

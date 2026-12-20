@@ -7,8 +7,30 @@ import { Participant } from './Participant.tsx'
 import './Table.css'
 import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router'
-import { joinSession, leaveSession } from '../api/sessions.ts'
+import {
+  getSession,
+  joinSession,
+  leaveSession,
+  SessionNotFoundError,
+} from '../api/sessions.ts'
 import { NAME_KEY } from '../storage.ts'
+import { getInitials } from '../initials.ts'
+import type { SessionView } from '../types/sessions.ts'
+
+// So oft wird der Tisch neu geladen (Polling)
+const POLL_INTERVAL_MS = 2000
+
+// Wie im Prototyp: die eigene Person in Safran, alle anderen abwechselnd.
+// Die API liefert keine Farbe, darum wird sie aus der Position abgeleitet.
+function getAvatarColor(
+  isYou: boolean,
+  index: number,
+): 'butter' | 'saffron' | 'sage' {
+  if (isYou) {
+    return 'saffron'
+  }
+  return index % 2 === 0 ? 'sage' : 'butter'
+}
 
 const CARD_VALUES = ['0', '1', '2', '3', '5', '8', '13', '21', '?']
 const CARD_VALUES_TSHIRT = ['XS', 'S', 'M', 'L', 'XL', '?']
@@ -27,6 +49,16 @@ export function Table() {
   const [selectedCard, setSelectedCard] = useState<string | null>(null)
   const [scale, setScale] = useState('Fibonacci')
   const cardValues = scale === 'Fibonacci' ? CARD_VALUES : CARD_VALUES_TSHIRT
+  // Die Session wurde gelöscht, während man am Tisch sass
+  const [sessionGone, setSessionGone] = useState(false)
+  // In beiden Fällen: Fehlerseite zeigen und nicht mehr nachladen
+  const sessionUnavailable = joinFailed || sessionGone
+  // null = noch nie geladen (Ladezustand)
+  const [session, setSession] = useState<SessionView | null>(null)
+  const isLoading = session === null
+  const participants = session?.participants ?? []
+  const participantCount = participants.length
+  const participantHasVotedCount = participants.filter((p) => p.hasVoted).length
   // Ref statt State: Die Cleanup-Funktion braucht den aktuellen Wert,
   // und die ID ändert nichts an der Anzeige.
   const participantIdRef = useRef<string | null>(null)
@@ -63,6 +95,42 @@ export function Table() {
     }
   }, [sessionId, name])
 
+  // Session beim Betreten laden und danach regelmässig nachladen (Polling),
+  // damit neue Teilnehmende und Stimmen von selbst erscheinen.
+  // Auf der Fehlerseite wird nicht mehr nachgeladen.
+  useEffect(() => {
+    if (!sessionId || sessionUnavailable) {
+      return
+    }
+    const id = sessionId
+    let ignore = false
+
+    async function fetchSession() {
+      try {
+        const loaded = await getSession(id)
+        // Antwort verwerfen, wenn der Tisch inzwischen verlassen wurde
+        if (!ignore) {
+          setSession(loaded)
+        }
+      } catch (error) {
+        // 404: Die Session wurde gelöscht, also Fehlerseite zeigen.
+        // Alles andere (z.B. kurzer Netzwerkausfall): letzten Stand behalten,
+        // der nächste Durchlauf versucht es wieder.
+        if (!ignore && error instanceof SessionNotFoundError) {
+          setSessionGone(true)
+        }
+      }
+    }
+
+    void fetchSession()
+    const intervalId = setInterval(() => void fetchSession(), POLL_INTERVAL_MS)
+
+    return () => {
+      ignore = true
+      clearInterval(intervalId)
+    }
+  }, [sessionId, sessionUnavailable])
+
   async function handleLeave() {
     const participantId = participantIdRef.current
     if (sessionId && participantId) {
@@ -82,7 +150,7 @@ export function Table() {
     return <Navigate to="/" replace />
   }
 
-  if (joinFailed) {
+  if (sessionUnavailable) {
     return (
       <>
         <Header userName={name} />
@@ -105,8 +173,16 @@ export function Table() {
           {/* Abstimmungsstatus (vor dem Aufdecken) */}
           <div className="panel round">
             <div className="round__progress">
-              <span className="round__count">4 von 5 haben abgestimmt</span>
-              <ProgressBar value={4} max={5} label="Abgegebene Stimmen" />
+              <span className="round__count">
+                {isLoading
+                  ? 'Tisch wird geladen …'
+                  : `${participantHasVotedCount} von ${participantCount} haben abgestimmt`}
+              </span>
+              <ProgressBar
+                value={participantHasVotedCount}
+                max={participantCount}
+                label="Abgegebene Stimmen"
+              />
               <span className="label">
                 Deckt automatisch auf, wenn alle abgestimmt haben
               </span>
@@ -173,26 +249,25 @@ export function Table() {
         >
           <div className="participants__head">
             <h2 id="participants-title">Teilnehmende</h2>
-            <span className="label">5 am Tisch</span>
+            <span className="label">
+              {isLoading ? 'Lädt …' : `${participantCount} Teilnehmer`}
+            </span>
           </div>
 
           <ul>
-            <Participant
-              name="Janik"
-              initials="JK"
-              avatarColor="saffron"
-              voted
-              isYou
-            />
-            <Participant name="Lea" initials="LM" voted />
-            <Participant name="Marco" initials="MR" avatarColor="sage" voted />
-            <Participant name="Sara" initials="SK" voted />
-            <Participant
-              name="Nico"
-              initials="NB"
-              avatarColor="sage"
-              voted={false}
-            />
+            {participants.map((participant, index) => {
+              const isYou = participant.name === name
+              return (
+                <Participant
+                  key={participant.id}
+                  name={participant.name}
+                  initials={getInitials(participant.name)}
+                  avatarColor={getAvatarColor(isYou, index)}
+                  voted={participant.hasVoted}
+                  isYou={isYou}
+                />
+              )
+            })}
           </ul>
         </aside>
       </main>
