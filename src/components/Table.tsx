@@ -11,9 +11,11 @@ import { joinSession, leaveSession } from '../api/sessions.ts'
 import { NAME_KEY } from '../storage.ts'
 
 const CARD_VALUES = ['0', '1', '2', '3', '5', '8', '13', '21', '?']
+const CARD_VALUES_TSHIRT = ['XS', 'S', 'M', 'L', 'XL', '?']
 
 function cardLabel(value: string) {
   if (value === '?') return 'Unsicher'
+  if (CARD_VALUES_TSHIRT.includes(value)) return `Grösse ${value}`
   return value === '1' ? '1 Punkt' : `${value} Punkte`
 }
 
@@ -23,6 +25,8 @@ export function Table() {
   const [name] = useState(() => (localStorage.getItem(NAME_KEY) ?? '').trim())
   const [joinFailed, setJoinFailed] = useState(false)
   const [selectedCard, setSelectedCard] = useState<string | null>(null)
+  const [scale, setScale] = useState('Fibonacci')
+  const cardValues = scale === 'Fibonacci' ? CARD_VALUES : CARD_VALUES_TSHIRT
   // Ref statt State: Die Cleanup-Funktion braucht den aktuellen Wert,
   // und die ID ändert nichts an der Anzeige.
   const participantIdRef = useRef<string | null>(null)
@@ -119,12 +123,16 @@ export function Table() {
               <SegmentedControl
                 label="Schätzskala"
                 options={['Fibonacci', 'T-Shirt']}
-                selected="Fibonacci"
+                selected={scale}
+                onSelect={(option) => {
+                  setScale(option)
+                  setSelectedCard(null)
+                }}
               />
             </div>
 
             <div className="cards">
-              {CARD_VALUES.map((value) => (
+              {cardValues.map((value) => (
                 <PokerCard
                   key={value}
                   label={cardLabel(value)}

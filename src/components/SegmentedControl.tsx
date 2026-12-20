@@ -4,12 +4,14 @@ type SegmentedControlProps = {
   label: string
   options: string[]
   selected: string
+  onSelect: (option: string) => void
 }
 
 export function SegmentedControl({
   label,
   options,
   selected,
+  onSelect,
 }: SegmentedControlProps) {
   return (
     <div className="segmented" role="group" aria-label={label}>
@@ -19,6 +21,7 @@ export function SegmentedControl({
           className="segmented__option"
           type="button"
           aria-pressed={option === selected}
+          onClick={() => onSelect(option)}
         >
           {option}
         </button>
