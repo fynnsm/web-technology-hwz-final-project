@@ -1,6 +1,7 @@
 import { Header } from './Header.tsx'
 import { ProgressBar } from './ProgressBar.tsx'
 import { Button } from './Button.tsx'
+import { ClearButton } from './ClearButton.tsx'
 import { SegmentedControl } from './SegmentedControl.tsx'
 import { PokerCard } from './PokerCard.tsx'
 import { Participant } from './Participant.tsx'
@@ -176,6 +177,21 @@ export function Table() {
     }
   }
 
+  // Stimme zurücknehmen: Server löscht sie, die Karte ist wieder frei.
+  async function handleClearVote() {
+    const participantId = participantIdRef.current
+    if (!sessionId || !participantId || revealed) {
+      return
+    }
+    try {
+      await castVote(sessionId, participantId, null)
+      setSelectedCard(null)
+      setSession(await getSession(sessionId))
+    } catch {
+      // Auswahl bleibt unverändert
+    }
+  }
+
   async function handleReveal() {
     if (!sessionId) {
       return
@@ -300,6 +316,20 @@ export function Table() {
                   <path d="M6 2v2M10 2v2M14 2v2" />
                 </svg>
               </PokerCard>
+            </div>
+            <div className="panel round">
+              <div className="round__progress">
+                <span className="round__count">
+                  {isLoading
+                    ? 'Tisch wird geladen …'
+                    : `Deine Schätzung: ${activeCard || 'nicht abgestimmt'}`}
+                </span>
+                <span className="label">Bis zum Aufdecken änderbar.</span>
+              </div>
+              <ClearButton
+                onClick={() => void handleClearVote()}
+                disabled={revealed || !me?.hasVoted}
+              />
             </div>
           </section>
         </section>
