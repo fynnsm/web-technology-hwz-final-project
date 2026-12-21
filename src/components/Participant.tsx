@@ -9,6 +9,7 @@ type ParticipantProps = {
   avatarColor?: 'butter' | 'saffron' | 'sage'
   voted: boolean
   isYou?: boolean // eigene Person: kein "Entfernen"-Button
+  vote: string | null // null = noch nicht abgestimmt, sonst die Stimme
 }
 
 export function Participant({
@@ -17,6 +18,7 @@ export function Participant({
   avatarColor,
   voted,
   isYou = false,
+  vote,
 }: ParticipantProps) {
   return (
     <li className="participant">
@@ -28,7 +30,11 @@ export function Participant({
         <span className="label">{voted ? 'Abgestimmt' : 'Wartet'}</span>
       </span>
 
-      {voted ? (
+      {vote !== null ? (
+        <span className="vote vote--revealed" aria-label={`Stimme: ${vote}`}>
+          {vote}
+        </span>
+      ) : voted ? (
         <span className="vote vote--hidden" aria-label="Verdeckt abgestimmt">
           <svg
             width="16"

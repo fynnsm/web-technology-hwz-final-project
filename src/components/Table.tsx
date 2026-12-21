@@ -326,6 +326,7 @@ export function Table() {
                   avatarColor={getAvatarColor(isYou, index)}
                   voted={participant.hasVoted}
                   isYou={isYou}
+                  vote={participant.vote}
                 />
               )
             })}
