@@ -1,18 +1,11 @@
 import { Link } from 'react-router'
 import { Avatar } from './Avatar.tsx'
 import './Header.css'
+import { getInitials } from '../initials.ts'
 
 type HeaderProps = {
   userName?: string // ohne Namen wird kein Benutzer angezeigt
   onLeave?: () => void // ohne Handler wird kein Verlassen-Button angezeigt
-}
-
-// "Fynn Merki" -> "FM", "Janik" -> "JA"
-function getInitials(name: string): string {
-  const words = name.trim().split(/\s+/)
-  const letters =
-    words.length > 1 ? words[0][0] + words[1][0] : name.trim().slice(0, 2)
-  return letters.toUpperCase()
 }
 
 export function Header({ userName, onLeave }: HeaderProps) {

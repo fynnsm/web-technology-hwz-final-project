@@ -258,6 +258,7 @@ sessionsRouter.put(
 )
 
 // Switch the deck. Body: { "deck": "tshirt" }.
+// Locked (409) while a hidden round already has votes.
 // Old votes do not fit the new deck ('8' does not exist for T-shirts),
 // so a switch always starts a new, hidden round.
 sessionsRouter.put(
@@ -271,6 +272,16 @@ sessionsRouter.put(
     const deck = readField(req.body, 'deck')
     if (!isDeckId(deck)) {
       res.status(400).json({ error: 'Unknown deck.' })
+      return
+    }
+    // 409 Conflict: while votes are cast in a hidden round, the deck is locked.
+    // Otherwise two different scales would be mixed in one round.
+    const hasVotes = session.participants.some((p) => p.vote !== null)
+    if (hasVotes && !session.revealed) {
+      res.status(409).json({
+        error:
+          'The deck is locked while votes are cast. Reveal or start a new round first.',
+      })
       return
     }
 
