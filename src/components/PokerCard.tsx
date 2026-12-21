@@ -2,15 +2,17 @@ import type { ReactNode } from 'react'
 import './PokerCard.css'
 
 type PokerCardProps = {
-  label: string // Text für Screenreader (aria-label)
-  children: ReactNode // Wert auf der Karte, z. B. "5" oder ein Icon
+  label: string
+  children: ReactNode
   selected?: boolean
+  onClick?: () => void
 }
 
 export function PokerCard({
   label,
   children,
   selected = false,
+  onClick,
 }: PokerCardProps) {
   return (
     <button
@@ -18,6 +20,7 @@ export function PokerCard({
       type="button"
       aria-pressed={selected}
       aria-label={label}
+      onClick={onClick}
     >
       {children}
     </button>
