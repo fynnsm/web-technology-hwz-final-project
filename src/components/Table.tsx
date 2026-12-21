@@ -20,6 +20,7 @@ import {
 import { NAME_KEY } from '../storage.ts'
 import { getInitials } from '../initials.ts'
 import type { DeckId, SessionView } from '../types/sessions.ts'
+import { formatAverage, getAverage, isConsensus } from '../results.ts'
 
 // So oft wird der Tisch neu geladen (Polling)
 const POLL_INTERVAL_MS = 2000
@@ -75,6 +76,9 @@ export function Table() {
   const deckOption = deck === 'fibonacci' ? 'Fibonacci' : 'T-Shirt'
   // Gesperrt: In einer verdeckten Runde liegen schon Stimmen (der Server prüft das auch).
   const deckLocked = !revealed && participantHasVotedCount > 0
+  const votes = participants.map((p) => p.vote).filter((v) => v !== null)
+  const average = getAverage(votes, deck)
+  const consensus = isConsensus(participants)
   // Gelb nur, solange der Server die eigene Stimme kennt (neue Runde = wieder frei)
   const me = participants.find((p) => p.name === name)
   const activeCard = me?.hasVoted ? selectedCard : null
@@ -243,22 +247,40 @@ export function Table() {
       <main className="container table">
         <section className="table__main">
           {/* Abstimmungsstatus (vor dem Aufdecken) */}
-          <div className="panel round">
-            <div className="round__progress">
-              <span className="round__count">
-                {isLoading
-                  ? 'Tisch wird geladen …'
-                  : `${participantHasVotedCount} von ${participantCount} haben abgestimmt`}
-              </span>
-              <ProgressBar
-                value={participantHasVotedCount}
-                max={participantCount}
-                label="Abgegebene Stimmen"
-              />
-              <span className="label">
-                Deckt automatisch auf, wenn alle abgestimmt haben
-              </span>
-            </div>
+          <div
+            className={
+              consensus ? 'panel round round--consensus' : 'panel round'
+            }
+          >
+            {revealed ? (
+              <div className="stats">
+                <div className="stat">
+                  <span className="label">Durchschnitt</span>
+                  <span className="stat__value">
+                    {formatAverage(average, deck)}
+                  </span>
+                </div>
+                {consensus && (
+                  <span className="round__count">Alle sind sich einig.</span>
+                )}
+              </div>
+            ) : (
+              <div className="round__progress">
+                <span className="round__count">
+                  {isLoading
+                    ? 'Tisch wird geladen …'
+                    : `${participantHasVotedCount} von ${participantCount} haben abgestimmt`}
+                </span>
+                <ProgressBar
+                  value={participantHasVotedCount}
+                  max={participantCount}
+                  label="Abgegebene Stimmen"
+                />
+                <span className="label">
+                  Deckt automatisch auf, wenn alle abgestimmt haben
+                </span>
+              </div>
+            )}
             <Button onClick={() => void handleReveal()}>
               {revealed ? 'Neue Runde' : 'Karten aufdecken'}
             </Button>
