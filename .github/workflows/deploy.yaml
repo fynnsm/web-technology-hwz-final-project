@@ -1,0 +1,71 @@
+name: Deploy
+
+# Started by hand: Actions -> Deploy -> Run workflow.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Tag or commit ID on main (main = latest)'
+        required: true
+        default: 'main'
+
+permissions:
+  contents: read
+  checks: read
+
+# One deploy at a time.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          # Full history and all tags, needed to resolve the version.
+          fetch-depth: 0
+
+      - name: Find the commit for the version
+        id: commit
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          if [ "$VERSION" = "main" ]; then
+            VERSION=HEAD
+          fi
+          if ! sha=$(git rev-parse --verify --quiet --end-of-options "${VERSION}^{commit}"); then
+            echo "::error::Unknown version. Use a tag or commit ID."
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$sha" HEAD; then
+            echo "::error::This version is not on main."
+            exit 1
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "Deploying commit $sha" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Check that CI passed for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ steps.commit.outputs.sha }}
+        run: |
+          passed=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/check-runs?check_name=build-and-test" \
+            --jq '[.check_runs[] | select(.conclusion == "success")] | length')
+          if [ "$passed" -eq 0 ]; then
+            echo "::error::No successful CI run (build-and-test) for this commit."
+            exit 1
+          fi
+
+      - name: Trigger Render deploy
+        env:
+          DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+          SHA: ${{ steps.commit.outputs.sha }}
+        run: |
+          if [ -z "$DEPLOY_HOOK_URL" ]; then
+            echo "::error::Secret RENDER_DEPLOY_HOOK_URL is not set."
+            exit 1
+          fi
+          curl --fail-with-body --silent --show-error -X POST "${DEPLOY_HOOK_URL}&ref=${SHA}"

@@ -124,9 +124,32 @@ gh pr merge --squash --delete-branch
 
 Die App läuft bei [Render](https://render.com) als ein einziger Web Service: Express liefert die API unter `/api` und das gebaute Frontend aus `dist/` aus. Die Konfiguration steht in `render.yaml`.
 
-Ablauf: Pull Request → CI → Merge → CI auf `main` → Job `deploy`. Der Job läuft nur, wenn `build-and-test` erfolgreich war, und ruft den Deploy Hook von Render mit der Commit-ID auf. Versionsnummern sind dafür nicht nötig.
+Es gibt zwei getrennte Workflows:
 
-Ein grüner Job `deploy` heisst nur, dass Render den Deploy angenommen hat. Ob Build und Start geklappt haben, steht im Render Dashboard. Schlägt der Deploy fehl, läuft die bisherige Version weiter.
+| Workflow | Datei                           | Start                                  | Zweck            |
+| -------- | ------------------------------- | -------------------------------------- | ---------------- |
+| CI       | `.github/workflows/ci.yaml`     | automatisch bei Pull Request und Merge | Code prüfen      |
+| Deploy   | `.github/workflows/deploy.yaml` | von Hand                               | auf Render laden |
+
+Ein Merge auf `main` deployt also nichts.
+
+**Deployen:** in GitHub unter _Actions → Deploy → Run workflow_ eine Version angeben: `main` für den neuesten Stand, einen Tag oder eine Commit-ID. Oder im Terminal:
+
+```bash
+gh workflow run deploy.yaml -f version=main
+```
+
+Der Workflow bricht ab, wenn die Version nicht auf `main` liegt oder ihre CI nicht erfolgreich war. Deploybar sind Stände ab dem Pull Request #24, ältere liefern noch kein Frontend aus.
+
+**Version markieren,** zum Beispiel für die Abgabe:
+
+```bash
+git fetch origin
+git tag v1.0.0 origin/main
+git push origin v1.0.0
+```
+
+Ein grüner Workflow heisst nur, dass Render den Deploy angenommen hat. Ob Build und Start geklappt haben, steht im Render Dashboard. Schlägt der Deploy fehl, läuft die bisherige Version weiter.
 
 Einmalige Einrichtung:
 
@@ -134,7 +157,7 @@ Einmalige Einrichtung:
 2. Im Service unter _Settings → Deploy Hook_ die URL kopieren.
 3. In GitHub unter _Settings → Secrets and variables → Actions_ als `RENDER_DEPLOY_HOOK_URL` speichern. Die URL ist geheim und gehört nicht ins Repo.
 
-Rollback: im Render Dashboard auf einen früheren Deploy zurücksetzen, danach den Fehler per Pull Request beheben.
+Rollback: den Workflow _Deploy_ mit der früheren Version starten, danach den Fehler per Pull Request beheben.
 
 Einschränkungen im Free-Plan: Sessions liegen nur im Arbeitsspeicher und gehen bei jedem Deploy und Neustart verloren. Nach 15 Minuten ohne Zugriffe schläft der Service ein, das Aufwachen dauert etwa eine Minute.
 
