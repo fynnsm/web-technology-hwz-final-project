@@ -254,7 +254,7 @@ Der Button «Zurücknehmen» (`ClearButton`) nimmt die eigene Stimme zurück, so
 
 ## 6. Aufdecken: Karten, Durchschnitt und Einigkeit (21. – 22.12.2026)
 
-**Stand:** umgesetzt auf dem Branch `feat/average-and-consensus`, auf dem Stand von `main` (22.12.2026), aber noch nicht dorthin gemergt.
+**Stand:** umgesetzt und seit dem 22.12.2026 in `main` (Pull Request #26).
 
 Anforderung: Abschnitt 2, Punkt «Aufdecken & Reset» in `requirments/requirements.md`.
 
