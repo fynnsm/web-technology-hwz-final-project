@@ -17,6 +17,59 @@ Leistungsnachweis «Web Technology» (HWZ). Anforderungen: `requirments/requirem
 | 6     | 21. – 22.12.2026    | Aufdecken: Karten, Durchschnitt und Einigkeit                      |
 | 7     | 22.12.2026          | Deployment auf Render                                              |
 
+## Entscheide im Überblick
+
+Alle wichtigen Entscheide auf einen Blick. Die ausführliche Begründung steht im genannten Abschnitt.
+
+**†** = Die Begründung ist nachträglich aus dem Code abgeleitet und muss von der Gruppe noch bestätigt oder angepasst werden.
+
+### Architektur und Daten
+
+| Entscheid | Alternative | Begründung | Abschnitt |
+| --- | --- | --- | --- |
+| Zuerst ein statischer HTML-Prototyp, dann React | direkt in React beginnen | Beim Umbau war schon klar, welche Ansichten und Zustände es braucht. † | 1, 2 |
+| Kleine Komponenten mit je eigener CSS-Datei | zwei grosse Komponenten wie am Anfang | `App` und `Table` waren je über 300 Zeilen lang. Wiederkehrende Teile gibt es jetzt nur einmal. † | 2 |
+| Express-Vorlage aus dem Kurs, Daten im Arbeitsspeicher | Datenbank | Die Requirements verlangen keine Persistenz. Nachteil: Nach einem Neustart sind alle Sessions weg. | 4 |
+| Alle Server-Aufrufe in `src/api/sessions.ts` | `fetch` direkt in den Komponenten | URLs und Fehlerprüfung stehen an einer Stelle. † | 4 |
+| Polling: Tisch alle 2 Sekunden, Session-Liste alle 3 Sekunden | WebSockets | Beides ist erlaubt. Polling kommt mit den vorhandenen REST-Routen aus. Nachteil: Änderungen erscheinen bis zu 2 bzw. 3 Sekunden verzögert. † | 4, 5 |
+| Nur `session` als State für die Tischdaten, der Rest wird abgeleitet | eigener State für Zähler, Durchschnitt usw. | «Single Source of Truth»: Die Werte können nicht auseinanderlaufen. | 5 |
+| Benutzername im `localStorage` | `sessionStorage` | Der Name bleibt auch nach dem Schliessen des Tabs erhalten. † | 4 |
+| Kein React Context | `UserContext` für den Namen | Context ist freiwillig. Home und Tisch lesen den Namen selbst aus dem Storage, er wird höchstens eine Ebene weitergereicht. † | 4 |
+
+### Verhalten am Pokertisch
+
+| Entscheid | Alternative | Begründung | Abschnitt |
+| --- | --- | --- | --- |
+| Der Name ist der Schlüssel beim Beitreten (Vorgabe der Server-Vorlage) | jeder Beitritt erzeugt eine neue Person | Nach einem Reload sitzt man wieder am selben Platz, ohne Duplikat. Nachteil: Zwei Personen mit demselben Namen teilen sich einen Platz. | 4 |
+| Der Server schickt Stimmen erst nach dem Aufdecken (Vorgabe der Server-Vorlage) | Stimmen mitschicken und im Client verdecken | Sonst wären die Karten der anderen im Network-Tab lesbar. | 5, 6 |
+| Aufdecken von Hand mit dem Button | automatisch, sobald alle abgestimmt haben | Die Requirements erlauben beides. So kann man die eigene Karte bis zum Aufdecken ändern. † | 6 |
+| Skala gesperrt, solange in einer verdeckten Runde Stimmen liegen | jederzeit wechseln | Sonst würden in einer Runde zwei Skalen gemischt. | 5 |
+| Bei einem kurzen Netzwerkfehler bleibt der letzte Stand stehen, nur ein 404 führt zur Fehlerseite | bei jedem Fehler die Fehlerseite zeigen | Ein kurzer Ausfall soll niemanden vom Tisch werfen. Der nächste Poll versucht es wieder. | 5 |
+
+### Durchschnitt und Einigkeit
+
+| Entscheid | Alternative | Begründung | Abschnitt |
+| --- | --- | --- | --- |
+| T-Shirt-Grössen mit Zahlenwerten (XS = 1 bis XL = 5), gerundet auf die nächste Grösse | häufigster Wert | Gleiche Berechnung für beide Skalen, und es gibt immer genau ein Ergebnis. | 6 |
+| «?» und «Pause» zählen nicht in den Durchschnitt | als 0 zählen | Beide Karten sind keine Schätzung. | 6 |
+| Einigkeit erst ab zwei Personen und nur, wenn alle dieselbe echte Schätzung haben | Personen ohne Stimme ignorieren | Wer nicht abgestimmt hat, gilt nicht als einverstanden. | 6 |
+| Berechnung als reine Funktionen in `src/results.ts` | Berechnung direkt in `Table.tsx` | Die Logik ist von der Anzeige getrennt und ohne React testbar. † | 6 |
+
+### Zusammenarbeit und Deployment
+
+| Entscheid | Alternative | Begründung | Abschnitt |
+| --- | --- | --- | --- |
+| Geschützter `main`, Änderungen nur über Pull Requests mit grüner CI | direkt auf `main` pushen | Nur Code, der die Prüfungen besteht, kommt auf `main`. | 3 |
+| Hosting bei Render | Cloudflare Workers | Render führt Express als normalen Node-Prozess aus, die Daten im Arbeitsspeicher funktionieren also weiter. Workers teilen keinen Arbeitsspeicher, der Server müsste dafür umgebaut werden. | 7 |
+| Ein Service für Frontend und API | zwei getrennte Services | Gleiche Adresse, darum kein CORS nötig. | 7 |
+| Deployment von Hand mit Versionsangabe | bei jedem Merge auf `main` | Ein Deploy löscht alle laufenden Sessions. Auch ein früherer Stand lässt sich wieder deployen. | 7 |
+
+### Noch nicht entschieden
+
+- **Strategie gegen Karteileichen** (Requirements 2.2): Pflicht, inklusive Begründung. Bisher gibt es nur den Button zum Entfernen, noch ohne Funktion.
+- **Späte Beitritte nach dem Aufdecken:** Soll die Einigkeit verschwinden, wenn jemand ohne Stimme dazukommt? Aktuell ist das so.
+- **Konfetti bei Einigkeit:** geplant, nicht verlangt.
+
 ## 0. Projektstart (29.09. – 20.10.2026)
 
 - Repository angelegt, mit `README.md`.
@@ -201,7 +254,7 @@ Der Button «Zurücknehmen» (`ClearButton`) nimmt die eigene Stimme zurück, so
 
 ## 6. Aufdecken: Karten, Durchschnitt und Einigkeit (21. – 22.12.2026)
 
-**Stand:** umgesetzt auf dem Branch `feat/average-and-consensus`, noch nicht in `main`.
+**Stand:** umgesetzt und seit dem 22.12.2026 in `main` (Pull Request #26).
 
 Anforderung: Abschnitt 2, Punkt «Aufdecken & Reset» in `requirments/requirements.md`.
 
@@ -258,6 +311,8 @@ Bei Einigkeit kommt der Hinweistext «Alle sind sich einig.» dazu, und der Bloc
 
 **Fibonacci: eine Nachkommastelle,** z. B. «5.8».
 
+**Aufgedeckt wird von Hand.** Die Requirements erlauben auch automatisches Aufdecken. Der Hinweis «Deckt automatisch auf, wenn alle abgestimmt haben» stammte aus dem Prototyp und traf nie zu, darum haben wir ihn entfernt.
+
 **Wann gilt Einigkeit?** Alle drei Bedingungen müssen erfüllt sein:
 
 1. Es sitzen mindestens zwei Personen am Tisch.
@@ -299,12 +354,10 @@ Wir nutzen den Free-Plan. Die Sessions liegen im Arbeitsspeicher und sind nach j
 ## 8. Offene Punkte
 
 - **Konfetti bei Einigkeit:** geplant als eigene Komponente mit reinem CSS, ohne Bibliothek. Die Werte der einzelnen Stücke werden aus dem Index abgeleitet und nicht mit `Math.random()` erzeugt, weil der Tisch wegen des Pollings alle 2 Sekunden neu rendert. Bei `prefers-reduced-motion` wird es ausgeblendet. Noch nicht umgesetzt.
-- **Text «Deckt automatisch auf, wenn alle abgestimmt haben»** (`Table.tsx`): Das automatische Aufdecken ist nicht umgesetzt. Entweder umsetzen oder den Text entfernen. Verlangt ist es nicht, explizites Aufdecken genügt.
 - **Button «vom Tisch entfernen»** (`Participant.tsx`): hat noch keine Funktion. Hängt mit der Strategie gegen Karteileichen zusammen (Requirements 2.2).
 - **`ClearButton.tsx`:** Der `className` enthält den Rest eines Ternarys als Text.
 - **Einigkeit und späte Beitritte:** Tritt nach dem Aufdecken jemand neu bei, hat diese Person keine Stimme, und die Einigkeit verschwindet wieder.
 - **Tests:** Für `src/results.ts` gibt es noch keine Tests. Vitest ist eingerichtet.
-- **Branch:** `feat/average-and-consensus` muss vor dem Merge auf den Stand von `main` gebracht werden. Beide enthalten Änderungen an `Table.tsx`.
 
 ## 9. KI-Einsatz
 
@@ -335,6 +388,8 @@ Dieser Abschnitt gehört zur KI-Deklaration gemäss Abschnitt 7 der Requirements
 **Direkt von der KI geschrieben**
 
 - die Summe mit `reduce` in `getAverage` (eine Zeile)
+- das Entfernen des Hinweistexts zum automatischen Aufdecken in `Table.tsx`
+- der Abschnitt «Entscheide im Überblick». Mit † markierte Begründungen hat die KI aus dem Code abgeleitet
 - der erste Entwurf dieser Dokumentation, für die Phasen 0 bis 5 aus der Git-Historie und dem Code zusammengestellt
 
 **Deployment (Phase 7)**
