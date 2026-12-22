@@ -85,6 +85,9 @@ export function Table() {
   // Ref statt State: Die Cleanup-Funktion braucht den aktuellen Wert,
   // und die ID ändert nichts an der Anzeige.
   const participantIdRef = useRef<string | null>(null)
+  const deckLockedText = deckLocked
+    ? 'Die Skala ist gesperrt, solange in dieser Runde abgestimmt wird.'
+    : 'Die Skala wird gesperrt, sobald in dieser Runde abgestimmt wird.'
 
   // Beim Betreten am Server anmelden, beim Unmount wieder abmelden.
   useEffect(() => {
@@ -297,11 +300,8 @@ export function Table() {
                 disabled={deckLocked}
               />
             </div>
-            {deckLocked && (
-              <p className="label">
-                Skala ist gesperrt, solange in dieser Runde abgestimmt wird.
-              </p>
-            )}
+
+            <p className="label">{deckLockedText}</p>
 
             <div className="cards">
               {CARDS[deck].map((value) => (

@@ -99,6 +99,8 @@ In `.github/workflows/ci.yaml` ist eine GitHub-Actions-Pipeline definiert. Sie s
 5. `pnpm test` führt alle Vitest-Tests aus.
 6. `pnpm build` erstellt den Produktions-Build.
 
+Die Node-Version steht in `.node-version` und gilt für die CI und für Render.
+
 Schlägt ein Schritt fehl, bricht der Lauf ab und der Commit wird auf GitHub rot markiert. Da der Runner bei jedem Lauf neu aufgesetzt wird, ist das Ergebnis unabhängig vom lokalen Rechner und zeigt, ob der Code reproduzierbar baut.
 
 ### Branch Protection
@@ -117,6 +119,47 @@ gh pr create --fill
 # CI abwarten, dann mergen
 gh pr merge --squash --delete-branch
 ```
+
+### Deployment
+
+Die App läuft bei [Render](https://render.com) als ein einziger Web Service: Express liefert die API unter `/api` und das gebaute Frontend aus `dist/` aus. Die Konfiguration steht in `render.yaml`.
+
+Es gibt zwei getrennte Workflows:
+
+| Workflow | Datei                           | Start                                  | Zweck            |
+| -------- | ------------------------------- | -------------------------------------- | ---------------- |
+| CI       | `.github/workflows/ci.yaml`     | automatisch bei Pull Request und Merge | Code prüfen      |
+| Deploy   | `.github/workflows/deploy.yaml` | von Hand                               | auf Render laden |
+
+Ein Merge auf `main` deployt also nichts.
+
+**Deployen:** in GitHub unter _Actions → Deploy → Run workflow_ eine Version angeben: `main` für den neuesten Stand, einen Tag oder eine Commit-ID. Oder im Terminal:
+
+```bash
+gh workflow run deploy.yaml -f version=main
+```
+
+Der Workflow bricht ab, wenn die Version nicht auf `main` liegt oder ihre CI nicht erfolgreich war. Deploybar sind Stände ab dem Pull Request #24, ältere liefern noch kein Frontend aus.
+
+**Version markieren,** zum Beispiel für die Abgabe:
+
+```bash
+git fetch origin
+git tag v1.0.0 origin/main
+git push origin v1.0.0
+```
+
+Ein grüner Workflow heisst nur, dass Render den Deploy angenommen hat. Ob Build und Start geklappt haben, steht im Render Dashboard. Schlägt der Deploy fehl, läuft die bisherige Version weiter.
+
+Einmalige Einrichtung:
+
+1. In Render unter _New → Blueprint_ dieses Repository verbinden.
+2. Im Service unter _Settings → Deploy Hook_ die URL kopieren.
+3. In GitHub unter _Settings → Secrets and variables → Actions_ als `RENDER_DEPLOY_HOOK_URL` speichern. Die URL ist geheim und gehört nicht ins Repo.
+
+Rollback: den Workflow _Deploy_ mit der früheren Version starten, danach den Fehler per Pull Request beheben.
+
+Einschränkungen im Free-Plan: Sessions liegen nur im Arbeitsspeicher und gehen bei jedem Deploy und Neustart verloren. Nach 15 Minuten ohne Zugriffe schläft der Service ein, das Aufwachen dauert etwa eine Minute.
 
 ### Dependabot
 
