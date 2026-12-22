@@ -2,7 +2,7 @@
 
 Leistungsnachweis «Web Technology» (HWZ). Anforderungen: `requirments/requirements.md`.
 
-**Stand: 22.12.2026.** Die Dokumentation erzählt das Projekt in der Reihenfolge, in der es entstanden ist: vom statischen HTML-Prototyp über die React-Komponenten bis zur Anbindung an die API. Sie ist noch nicht vollständig. Was laut Requirements noch fehlt, steht in Abschnitt 9.
+**Stand: 22.12.2026.** Die Dokumentation erzählt das Projekt in der Reihenfolge, in der es entstanden ist: vom statischen HTML-Prototyp über die React-Komponenten bis zur Anbindung an die API. Sie ist noch nicht vollständig. Was laut Requirements noch fehlt, steht in Abschnitt 10.
 
 ## Verlauf im Überblick
 
@@ -15,6 +15,7 @@ Leistungsnachweis «Web Technology» (HWZ). Anforderungen: `requirments/requirem
 | 4     | 26.11.2026          | Server, Routing und erste API-Anbindung                            |
 | 5     | 20. – 21.12.2026    | Der Pokertisch wird interaktiv                                     |
 | 6     | 21. – 22.12.2026    | Aufdecken: Karten, Durchschnitt und Einigkeit                      |
+| 7     | 22.12.2026          | Deployment auf Render                                              |
 
 ## 0. Projektstart (29.09. – 20.10.2026)
 
@@ -265,7 +266,37 @@ Bei Einigkeit kommt der Hinweistext «Alle sind sich einig.» dazu, und der Bloc
 
 Wer nicht abgestimmt hat, gilt also nicht als einverstanden. Fünfmal «?» ist keine Einigkeit.
 
-## 7. Offene Punkte
+## 7. Deployment auf Render (22.12.2026)
+
+### Aufbau
+
+Die App läuft als ein einziger Web Service bei Render. Express liefert die API unter `/api` und das gebaute Frontend aus `dist/`. Frontend und API haben damit dieselbe Adresse, CORS ist nicht nötig.
+
+- Alle anderen Pfade beantwortet der Server mit `index.html`. So funktioniert auch ein Reload auf `/sessions/:sessionId`.
+- Unbekannte Routen unter `/api` antworten weiterhin mit 404 als JSON.
+- `/api/health` dient Render als Health Check: Erst wenn die neue Version antwortet, wird umgeschaltet.
+- Die Node-Version steht in `.node-version`, die Service-Konfiguration in `render.yaml`.
+
+### Zwei Workflows
+
+- **CI** (`ci.yaml`) prüft jeden Pull Request und jeden Merge auf `main`.
+- **Deploy** (`deploy.yaml`) wird von Hand gestartet und bekommt eine Version von `main` (Tag oder Commit-ID). Er prüft, ob die Version auf `main` liegt und ihre CI erfolgreich war, und ruft dann den Deploy Hook von Render auf. Die URL des Hooks liegt als Secret in GitHub.
+
+Die Bedienung ist im `README.md`, Abschnitt «Deployment», beschrieben.
+
+### Entscheidungen und Begründung
+
+**Deployment getrennt von der CI.** Zuerst hat jeder Merge auf `main` direkt deployt. Wir wollen selbst bestimmen, wann eine neue Version online geht, denn ein Deploy löscht alle laufenden Sessions.
+
+**Versionsangabe statt Deploy-Branch.** Ein zusätzlicher Branch müsste nachgeführt und geschützt werden und lohnt sich vor allem bei mehreren Umgebungen. Mit einer Versionsangabe lässt sich auch ein früherer Stand wieder deployen.
+
+**Auto-Deploy in Render ist ausgeschaltet.** Sonst würde Render an der Pipeline vorbei deployen.
+
+### Einschränkungen
+
+Wir nutzen den Free-Plan. Die Sessions liegen im Arbeitsspeicher und sind nach jedem Deploy oder Neustart weg. Nach 15 Minuten ohne Zugriffe schläft der Service ein, das Aufwachen dauert etwa eine Minute.
+
+## 8. Offene Punkte
 
 - **Konfetti bei Einigkeit:** geplant als eigene Komponente mit reinem CSS, ohne Bibliothek. Die Werte der einzelnen Stücke werden aus dem Index abgeleitet und nicht mit `Math.random()` erzeugt, weil der Tisch wegen des Pollings alle 2 Sekunden neu rendert. Bei `prefers-reduced-motion` wird es ausgeblendet. Noch nicht umgesetzt.
 - **Text «Deckt automatisch auf, wenn alle abgestimmt haben»** (`Table.tsx`): Das automatische Aufdecken ist nicht umgesetzt. Entweder umsetzen oder den Text entfernen. Verlangt ist es nicht, explizites Aufdecken genügt.
@@ -275,9 +306,9 @@ Wer nicht abgestimmt hat, gilt also nicht als einverstanden. Fünfmal «?» ist 
 - **Tests:** Für `src/results.ts` gibt es noch keine Tests. Vitest ist eingerichtet.
 - **Branch:** `feat/average-and-consensus` muss vor dem Merge auf den Stand von `main` gebracht werden. Beide enthalten Änderungen an `Table.tsx`.
 
-## 8. KI-Einsatz
+## 9. KI-Einsatz
 
-Dieser Abschnitt gehört zur KI-Deklaration gemäss Abschnitt 7 der Requirements. Er deckt bisher nur die Arbeit vom 21./22.12.2026 ab (Phase 6).
+Dieser Abschnitt gehört zur KI-Deklaration gemäss Abschnitt 7 der Requirements. Er deckt bisher nur die Arbeit vom 21./22.12.2026 ab (Phasen 6 und 7).
 
 **Werkzeug:** Claude Code (Anthropic).
 
@@ -306,9 +337,14 @@ Dieser Abschnitt gehört zur KI-Deklaration gemäss Abschnitt 7 der Requirements
 - die Summe mit `reduce` in `getAverage` (eine Zeile)
 - der erste Entwurf dieser Dokumentation, für die Phasen 0 bis 5 aus der Git-Historie und dem Code zusammengestellt
 
+**Deployment (Phase 7)**
+
+- Die KI hat die Varianten verglichen. Entschieden haben wir uns für den von Hand gestarteten Workflow mit Versionsangabe.
+- Direkt von der KI geschrieben: die Änderungen in `server.ts`, `deploy.yaml`, `render.yaml`, `.node-version`, der Abschnitt «Deployment» im `README.md` und Abschnitt 7 dieser Dokumentation. Die Zeilen zum Ausliefern des Frontends in `server.ts` stammen aus einem früheren Vorschlag von Claude.
+
 **Noch zu ergänzen:** der KI-Einsatz in den Phasen 0 bis 5, für beide Gruppenmitglieder.
 
-## 9. Noch zu dokumentieren
+## 10. Noch zu dokumentieren
 
 Laut Abschnitt 4 der Requirements gehört in die Projektdokumentation:
 
@@ -317,7 +353,7 @@ Laut Abschnitt 4 der Requirements gehört in die Projektdokumentation:
 - [ ] Lade- und Fehlerzustände (Pokertisch in Abschnitt 5, Home-Seite fehlt)
 - [ ] Strategie gegen Karteileichen mit Begründung (Requirements 2.2)
 - [ ] Schritt-für-Schritt-Anleitung zur lokalen Inbetriebnahme von Server und Client
-- [ ] vollständige KI-Deklaration (Abschnitt 8 ergänzen)
+- [ ] vollständige KI-Deklaration (Abschnitt 9 ergänzen)
 - [x] Begründung der Variante für nicht-numerische Skalen (Abschnitt 6)
 
 Ausserdem offen: Begründung der Designentscheide und Screenshots (Abschnitt 1).

@@ -9,5 +9,5 @@ services:
     buildCommand: pnpm install --frozen-lockfile && pnpm build
     startCommand: node server/src/server.ts
     healthCheckPath: /api/health
-    # Deploys are started by the GitHub Actions job "deploy", not by Render.
+    # Deploys are started by the GitHub Actions workflow "Deploy", not by Render.
     autoDeployTrigger: 'off'
