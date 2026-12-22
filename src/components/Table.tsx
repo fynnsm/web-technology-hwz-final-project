@@ -276,9 +276,6 @@ export function Table() {
                   max={participantCount}
                   label="Abgegebene Stimmen"
                 />
-                <span className="label">
-                  Deckt automatisch auf, wenn alle abgestimmt haben
-                </span>
               </div>
             )}
             <Button onClick={() => void handleReveal()}>
