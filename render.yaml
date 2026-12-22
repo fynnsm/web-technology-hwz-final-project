@@ -1,0 +1,13 @@
+# Render Blueprint: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: scrum-poker-hwz
+    runtime: node
+    plan: free
+    region: frankfurt
+    branch: main
+    buildCommand: pnpm install --frozen-lockfile && pnpm build
+    startCommand: node server/src/server.ts
+    healthCheckPath: /api/health
+    # Deploys are started by the GitHub Actions job "deploy", not by Render.
+    autoDeployTrigger: 'off'
