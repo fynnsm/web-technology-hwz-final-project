@@ -99,6 +99,8 @@ In `.github/workflows/ci.yaml` ist eine GitHub-Actions-Pipeline definiert. Sie s
 5. `pnpm test` führt alle Vitest-Tests aus.
 6. `pnpm build` erstellt den Produktions-Build.
 
+Die Node-Version steht in `.node-version` und gilt für die CI und für Render.
+
 Schlägt ein Schritt fehl, bricht der Lauf ab und der Commit wird auf GitHub rot markiert. Da der Runner bei jedem Lauf neu aufgesetzt wird, ist das Ergebnis unabhängig vom lokalen Rechner und zeigt, ob der Code reproduzierbar baut.
 
 ### Branch Protection
@@ -117,6 +119,24 @@ gh pr create --fill
 # CI abwarten, dann mergen
 gh pr merge --squash --delete-branch
 ```
+
+### Deployment
+
+Die App läuft bei [Render](https://render.com) als ein einziger Web Service: Express liefert die API unter `/api` und das gebaute Frontend aus `dist/` aus. Die Konfiguration steht in `render.yaml`.
+
+Ablauf: Pull Request → CI → Merge → CI auf `main` → Job `deploy`. Der Job läuft nur, wenn `build-and-test` erfolgreich war, und ruft den Deploy Hook von Render mit der Commit-ID auf. Versionsnummern sind dafür nicht nötig.
+
+Ein grüner Job `deploy` heisst nur, dass Render den Deploy angenommen hat. Ob Build und Start geklappt haben, steht im Render Dashboard. Schlägt der Deploy fehl, läuft die bisherige Version weiter.
+
+Einmalige Einrichtung:
+
+1. In Render unter _New → Blueprint_ dieses Repository verbinden.
+2. Im Service unter _Settings → Deploy Hook_ die URL kopieren.
+3. In GitHub unter _Settings → Secrets and variables → Actions_ als `RENDER_DEPLOY_HOOK_URL` speichern. Die URL ist geheim und gehört nicht ins Repo.
+
+Rollback: im Render Dashboard auf einen früheren Deploy zurücksetzen, danach den Fehler per Pull Request beheben.
+
+Einschränkungen im Free-Plan: Sessions liegen nur im Arbeitsspeicher und gehen bei jedem Deploy und Neustart verloren. Nach 15 Minuten ohne Zugriffe schläft der Service ein, das Aufwachen dauert etwa eine Minute.
 
 ### Dependabot
 

@@ -1,3 +1,4 @@
+import path from 'node:path'
 import express from 'express'
 import type { ErrorResponse } from './types.ts'
 import type { NextFunction, Request, Response } from 'express'
@@ -5,15 +6,32 @@ import { sessionsRouter } from './routes/sessions.ts'
 
 const app = express()
 
+// Folder with the built frontend (created by pnpm build in the project root).
+const distPath = path.join(import.meta.dirname, '../../dist')
+
 // Parses JSON bodies and exposes them as req.body.
-// No CORS needed: the Vite proxy forwards /api to this server.
+// No CORS needed: in development the Vite proxy forwards /api to this server,
+// in production this server delivers the frontend itself (same origin).
 app.use(express.json())
+
+// Render calls this to check whether a new deploy is ready for traffic.
+app.get('/api/health', (_req: Request, res: Response) => {
+  res.json({ status: 'ok' })
+})
 
 app.use('/api', sessionsRouter)
 
-// Unknown route -> JSON instead of HTML, so the frontend can read the response.
-app.use((_req: Request, res: Response<ErrorResponse>) => {
+// Unknown API route -> JSON instead of HTML, so the frontend can read the response.
+app.use('/api', (_req: Request, res: Response<ErrorResponse>) => {
   res.status(404).json({ error: 'Route not found.' })
+})
+
+// Serves the built files (JS, CSS, favicon, index.html for "/").
+app.use(express.static(distPath))
+
+// Every other path -> index.html. React Router then decides which page to show.
+app.get('/{*path}', (_req: Request, res: Response) => {
+  res.sendFile(path.join(distPath, 'index.html'))
 })
 
 // Error handler (needs 4 parameters, otherwise Express does not recognise it).
